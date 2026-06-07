@@ -4,3 +4,8 @@
 *.c
 *.h
 lib/github.com/diku-dk/*
+
+# Compiled futhark test binaries and test output
+*_tests
+*.actual
+*.expected

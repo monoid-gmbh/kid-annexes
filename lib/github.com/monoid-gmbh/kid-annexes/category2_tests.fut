@@ -34,3 +34,23 @@ entry test_category2 (v: []f64): (f64, f64, i64, i64, [4]f64) =
   let (var, vev, mrm, sce) = category2 1.0 v
    in (var, vev, mrm, length sce, sce[0])
 -- ==
+
+-- t = 2: t <= 3 branch, two scenario arrays (1 year + RHP).
+-- ==
+-- entry: test_category2_t2
+-- compiled input @ data_SX5E.in
+-- output { -0.5929182853075882 0.1996047782994258 4i64 2i64 }
+entry test_category2_t2 (v: []f64): (f64, f64, i64, i64) =
+  let (var, vev, mrm, sce) = category2 2.0 v
+   in (var, vev, mrm, length sce)
+-- ==
+
+-- t = 5: t > 3 branch, three scenario arrays (1 year + half RHP + RHP).
+-- ==
+-- entry: test_category2_t5
+-- compiled input @ data_SX5E.in
+-- output { -0.9725357608960852 0.19929326550832113 4i64 3i64 }
+entry test_category2_t5 (v: []f64): (f64, f64, i64, i64) =
+  let (var, vev, mrm, sce) = category2 5.0 v
+   in (var, vev, mrm, length sce)
+-- ==
