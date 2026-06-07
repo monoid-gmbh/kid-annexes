@@ -29,9 +29,18 @@ let returns [n] (v: [n]f64): [n-1]f64 =
 
 -- | sigma for stress scenario (Annex IV, 10)
 let sigma_strs [n] (t: f64) (v: [n]f64): f64 =
-  let rolling (w: i64) (v: [n]f64): []f64 = iota (n-w) |> map (\i -> stats.stddev_pop v[i:i+w])
-   in if t > 1 then stats.quantile (rolling 63 v) 0.90 -- (Annex IV, 10 a)
-               else stats.quantile (rolling 21 v) 0.99 -- (Annex IV, 10 a)
+  -- Rolling population stddev in O(n) via prefix sums of x and x^2.
+  let p1 = [0f64] ++ scan (+) 0f64 v                  -- exclusive prefix sums of x
+  let p2 = [0f64] ++ scan (+) 0f64 (map (\x -> x*x) v) -- exclusive prefix sums of x^2
+  let rolling (w: i64): []f64 =
+    let wf = f64.i64 w
+     in iota (n-w) |> map (\i ->
+          let s1   = p1[i+w] - p1[i]
+          let s2   = p2[i+w] - p2[i]
+          let mean = s1/wf
+           in f64.sqrt (s2/wf - mean*mean))
+   in if t > 1 then stats.quantile (rolling 63) 0.90 -- (Annex IV, 10 a)
+               else stats.quantile (rolling 21) 0.99 -- (Annex IV, 10 a)
 
 -- | Moments (Annex II, 22c; Annex IV, 11-13)
 let moments [t] (v: [t]f64): moments =
@@ -40,17 +49,22 @@ let moments [t] (v: [t]f64): moments =
   let m0 = f64.i64 t
   let m1 = f64.sum v / m0
 
-  -- second to forth moments
-  let m2 = f64.sum (map (\x -> (x-m1)**2) v) / m0
-  let m3 = f64.sum (map (\x -> (x-m1)**3) v) / m0
-  let m4 = f64.sum (map (\x -> (x-m1)**4) v) / m0
+  -- second to forth moments (single fused pass over v)
+  let (s2,s3,s4) =
+    map (\x -> let d  = x - m1
+               let d2 = d*d
+                in (d2, d2*d, d2*d2)) v
+    |> reduce (\(a2,a3,a4) (b2,b3,b4) -> (a2+b2, a3+b3, a4+b4)) (0,0,0)
+  let m2 = s2 / m0
+  let m3 = s3 / m0
+  let m4 = s4 / m0
 
   -- volatility
   let sigma = f64.sqrt m2
 
   -- skew and excess kurtosis
-  let mu1 = m3/sigma**3
-  let mu2 = m4/sigma**4 - 3
+  let mu1 = m3/(sigma*sigma*sigma)
+  let mu2 = m4/(sigma*sigma*sigma*sigma) - 3
 
    in (m1,m2,m3,m4,sigma,mu1,mu2)
 
